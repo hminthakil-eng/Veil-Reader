@@ -21,7 +21,12 @@ fun buildThresholdSnapshot(
         compareByDescending<Book> { bookRecency(it) }
             .thenBy { it.id }
     )
-    val hero = ordered.firstOrNull { !it.finished } ?: ordered.first()
+    // Import time belongs to the Recent shelf, not the active reading session.
+    val unfinished = ordered.filterNot { it.finished }
+    val hero = unfinished.firstOrNull { it.lastOpenedAtEpochMs > 0L }
+        ?: unfinished.firstOrNull { it.progress > 0f }
+        ?: unfinished.firstOrNull()
+        ?: ordered.first()
     val recent = ordered
         .asSequence()
         .filterNot { it.id == hero.id }
