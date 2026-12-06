@@ -36,6 +36,41 @@ class ThresholdModelTest {
     }
 
     @Test
+    fun `importing a new book does not replace the last unfinished opened book`() {
+        val active = book(id = "active", lastOpened = 200L, added = 100L)
+        val newlyImported = book(id = "new", lastOpened = 0L, added = 300L)
+
+        val snapshot = buildThresholdSnapshot(listOf(newlyImported, active))
+
+        assertEquals("active", snapshot.hero?.id)
+        assertEquals(listOf("new"), snapshot.recent.map { it.id })
+    }
+
+    @Test
+    fun `restored progress without an open timestamp beats a new unread import`() {
+        val restored = book(id = "restored", lastOpened = 0L, added = 100L)
+            .copy(progress = 0.35f)
+        val newlyImported = book(id = "new", lastOpened = 0L, added = 300L)
+
+        val snapshot = buildThresholdSnapshot(listOf(newlyImported, restored))
+
+        assertEquals("restored", snapshot.hero?.id)
+        assertEquals(listOf("new"), snapshot.recent.map { it.id })
+    }
+
+    @Test
+    fun `library with no reading history suggests the latest unread import`() {
+        val old = book(id = "old", lastOpened = 0L, added = 100L)
+        val new = book(id = "new", lastOpened = 0L, added = 300L)
+        val finished = book(id = "finished", lastOpened = 500L, added = 10L, finished = true)
+
+        val snapshot = buildThresholdSnapshot(listOf(old, new, finished))
+
+        assertEquals("new", snapshot.hero?.id)
+        assertEquals(listOf("finished", "old"), snapshot.recent.map { it.id })
+    }
+
+    @Test
     fun `hero falls back to most recent book when all books are finished`() {
         val older = book(id = "older", lastOpened = 100L, added = 10L, finished = true)
         val newer = book(id = "newer", lastOpened = 0L, added = 900L, finished = true)
