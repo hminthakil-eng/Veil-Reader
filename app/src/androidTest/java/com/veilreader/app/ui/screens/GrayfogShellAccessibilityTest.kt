@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
@@ -103,7 +105,9 @@ class GrayfogShellAccessibilityTest(
         val localized = localizedContext()
         val original = GrayfogReviewFixtures.booksWithOriginalCover(localized).first()
         assertTrue(File(checkNotNull(original.coverCachePath)).isFile)
+        lateinit var searchFocusManager: FocusManager
         present {
+            searchFocusManager = LocalFocusManager.current
             GrayfogReviewContent(GrayfogReviewSurface.LIBRARY_GALLERY, highContrast = highContrast)
         }
         val label = localized.getString(R.string.library_search_hint)
@@ -123,6 +127,12 @@ class GrayfogShellAccessibilityTest(
         // The editable query contains the same words as the matching book title.
         // Assert the publication record, not the text field that initiated retrieval.
         compose.onNode(hasText(remaining.title) and !hasSetTextAction()).assertExists()
+        // Verify live typing above. Capture the settled results surface only after
+        // releasing text focus so the emulator's soft-input transition is not
+        // competing with the Compose window's PixelCopy request.
+        compose.runOnIdle { searchFocusManager.clearFocus(force = true) }
+        compose.waitForIdle()
+        search.assertIsNotFocused().assertTextContains("Still").assertIsDisplayed()
         capture("archive-search")
     }
 
